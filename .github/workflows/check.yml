@@ -1,0 +1,54 @@
+name: check
+
+on:
+  pull_request: {}
+  workflow_dispatch: {}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        golangci: ['2.8.0']
+        go: ['1.25']
+    name: golangci-lint v${{ matrix.golangci }}, go v${{ matrix.go }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '${{ matrix.go }}'
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: 'v${{ matrix.golangci }}'
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go: ['1.25']
+    name: go v${{ matrix.go }} test
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '${{ matrix.go }}'
+      - run: go test -v ./...
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go: ['1.25']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '${{ matrix.go }}'
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: '~> 2'
+          args: build --snapshot --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check the linux build version
+        run: ./dist/etc-hosts-proxy_linux_amd64_v1/agedd version
